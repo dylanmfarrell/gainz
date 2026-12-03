@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blended Workout Tracker</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div><div class="eyebrow">Training log</div><h1>Blended Workout Tracker</h1><p class="lede">A simple current-day view for the 12-week bootleg-based program, with set, day, and week completion saved to Cloudflare R2.</p></div>
+      <div class="actions"><label class="button secondary" for="file-input">Load program file</label><input id="file-input" type="file" accept=".md,text/markdown,text/plain" hidden /></div>
+    </header>
+    <nav class="tabs"><button class="tab active" data-view="today">Today</button><button class="tab" data-view="list">Weeks and days</button></nav>
+    <section id="app"></section>
+  </main>
+  <div id="toast" class="toast"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

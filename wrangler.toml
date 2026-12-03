@@ -1,0 +1,7 @@
+name = "blended-workout-tracker"
+compatibility_date = "2026-12-03"
+pages_build_output_dir = "dist"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "blended-workout-tracker-data"
