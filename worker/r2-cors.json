@@ -1,0 +1,12 @@
+[
+  {
+    "AllowedOrigins": [
+      "http://localhost:8788",
+      "https://your-pages-domain.pages.dev"
+    ],
+    "AllowedMethods": ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    "AllowedHeaders": ["content-type", "authorization"],
+    "ExposeHeaders": [],
+    "MaxAgeSeconds": 86400
+  }
+]

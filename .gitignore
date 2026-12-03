@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Generated build and Cloudflare Wrangler output
+dist/
+.wrangler/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Generated frontend deployment output
+frontend/dist/
+worker/dist/
+
+# Logs and runtime output
+*.log
+logs/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+ docs/

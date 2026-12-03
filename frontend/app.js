@@ -1,3 +1,5 @@
+const API_BASE_URL = '__BACKEND_URL__'.replace(/\/$/, '');
+const apiUrl = path => `${API_BASE_URL}${path}`;
 const app = document.getElementById('app');
 const toast = document.getElementById('toast');
 let data = { program:null, progress:{sets:{},days:{},weeks:{}} };
@@ -35,8 +37,8 @@ function renderList(){
   app.innerHTML='<div class="card"><div class="eyebrow">Program map</div><h2>Weeks and days</h2><p class="muted" style="margin-top:7px">The next incomplete day is highlighted. Set progress rolls up into day and week status.</p></div><div class="list" style="margin-top:16px">'+data.program.weeks.map(w=>'<section class="week"><div class="week-head"><strong>Week '+esc(w.number)+'</strong>'+statusBadge(weekStatus(w))+'</div>'+w.days.map(d=>{const c=current(); const is=c?.id===d.id&&c?.week.id===w.id; return '<div class="day-row '+(is?'current':'')+'"><div><strong>'+esc(d.title)+'</strong><div class="muted">'+progressForDay(w,d).done+' / '+progressForDay(w,d).total+' sets</div></div>'+statusBadge(dayStatus(w,d))+'</div>';}).join('')+'</section>').join('')+'</div>';
 }
 function render(){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view)); view==='today'?renderToday():renderList();}
-async function save(){const r=await fetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data.progress)}); if(!r.ok) flash('Could not save progress');}
+async function save(){const r=await fetch(apiUrl('/api/progress'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data.progress)}); if(!r.ok) flash('Could not save progress');}
 function flash(message){toast.textContent=message;toast.style.display='block';setTimeout(()=>toast.style.display='none',2200);}
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{view=t.dataset.view;render();}));
-document.getElementById('file-input').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const text=await f.text();const r=await fetch('/api/import',{method:'POST',headers:{'content-type':'text/plain'},body:text});if(!r.ok){flash('Import failed');return;}data=await r.json();view='today';render();flash('Program loaded and saved');});
-fetch('/api/app').then(r=>r.json()).then(x=>{data=x;render();}).catch(()=>{app.innerHTML='<div class="empty">Unable to load saved program data.</div>';});
+document.getElementById('file-input').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const text=await f.text();const r=await fetch(apiUrl('/api/import'),{method:'POST',headers:{'content-type':'text/plain'},body:text});if(!r.ok){flash('Import failed');return;}data=await r.json();view='today';render();flash('Program loaded and saved');});
+fetch(apiUrl('/api/app')).then(r=>r.json()).then(x=>{data=x;render();}).catch(()=>{app.innerHTML='<div class="empty">Unable to load saved program data.</div>';});
