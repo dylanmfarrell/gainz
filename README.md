@@ -54,8 +54,14 @@ Run the Pages frontend in another:
 npm run dev:frontend
 ```
 
-The frontend build reads `frontend/.env` and injects `BACKEND_URL` into the browser bundle.
-For Cloudflare deployment, replace the placeholder `BACKEND_URL` in `frontend/wrangler.toml`; `npm run deploy:frontend` uses the Wrangler-configured value.
+The frontend build reads `frontend/.env` and injects `BACKEND_URL` into the browser bundle. Because this is a static-only Pages app, `BACKEND_URL` must be supplied at build time rather than configured as a runtime Wrangler variable.
+
+For a Cloudflare deployment, set `BACKEND_URL` in the Pages build environment or in the shell that runs the deployment:
+
+```powershell
+$env:BACKEND_URL = "https://gainz-api.<your-subdomain>.workers.dev"
+npm run deploy:frontend
+```
 
 ## Deploy
 
