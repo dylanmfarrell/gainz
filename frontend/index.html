@@ -1,21 +1,47 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Blended Workout Tracker</title>
+  <title>Gainz</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
+
 <body>
   <main class="shell">
     <header>
-      <div><div class="eyebrow">Training log</div><h1>Blended Workout Tracker</h1><p class="lede">A simple current-day view for the 12-week bootleg-based program, with set, day, and week completion saved to Cloudflare R2.</p></div>
-      <div class="actions"><label class="button secondary" for="file-input">Load program file</label><input id="file-input" type="file" accept=".md,text/markdown,text/plain" hidden /></div>
+      <div>
+        <div class="eyebrow">Training log</div>
+        <h1>Gainz</h1>
+      </div>
+      <div class="header-tools">
+        <div class="start-date">Start date <strong id="start-date">—</strong></div>
+        <div class="settings"><button id="settings-button" class="icon-button" type="button" aria-label="Open settings"
+            aria-expanded="false">⚙</button>
+          <div id="settings-menu" class="settings-menu" hidden><label class="menu-item" for="file-input">Load program
+              file</label><input id="file-input" type="file" accept=".md,text/markdown,text/plain" hidden />
+            <div class="menu-divider"></div>
+            <div id="connection-status" class="connection-status checking" role="status"
+              title="Checking API and R2 connectivity"><span class="connection-icon" aria-hidden="true"></span><span
+                class="connection-label">Checking connection</span></div>
+          </div>
+        </div>
+      </div>
     </header>
-    <nav class="tabs"><button class="tab active" data-view="today">Today</button><button class="tab" data-view="list">Weeks and days</button></nav>
+    <nav class="tabs"><button class="tab active" data-view="today">Today</button><button class="tab" data-view="list">Up
+        Next</button></nav>
     <section id="app"></section>
   </main>
   <div id="toast" class="toast"></div>
+  <div id="day-modal" class="modal" hidden aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="day-modal-title"><button
+        id="close-day-modal" class="modal-close" type="button" aria-label="Close">×</button>
+      <div id="day-modal-content"></div>
+    </div>
+  </div>
   <script src="/app.js" defer></script>
 </body>
+
 </html>

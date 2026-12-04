@@ -5,12 +5,12 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "npm run dev:frontend",
-    "dev:frontend": "npm run build && wrangler pages dev frontend/dist --config frontend/wrangler.toml",
+    "dev:frontend": "npm run build && cd frontend && wrangler pages dev dist",
     "dev:worker": "npm run build && wrangler dev --config worker/wrangler.toml",
-    "deploy:frontend": "npm run build && wrangler pages deploy frontend/dist --config frontend/wrangler.toml",
+    "deploy:frontend": "npm run build && cd frontend && wrangler pages deploy dist",
     "deploy:worker": "npm run build && wrangler deploy --config worker/wrangler.toml"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.171.0"
   }
 }

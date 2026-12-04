@@ -1,12 +1,17 @@
-[
-  {
-    "AllowedOrigins": [
-      "http://localhost:8788",
-      "https://your-pages-domain.pages.dev"
-    ],
-    "AllowedMethods": ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    "AllowedHeaders": ["content-type", "authorization"],
-    "ExposeHeaders": [],
-    "MaxAgeSeconds": 86400
-  }
-]
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": [
+          "http://localhost:8788",
+          "http://127.0.0.1:8788",
+          "https://your-pages-domain.pages.dev"
+        ],
+        "methods": ["GET", "POST", "PUT", "DELETE", "HEAD"],
+        "headers": ["content-type", "authorization"]
+      },
+      "exposeHeaders": ["ETag", "Content-Length"],
+      "maxAgeSeconds": 86400
+    }
+  ]
+}

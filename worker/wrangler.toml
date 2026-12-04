@@ -3,10 +3,10 @@ main = "dist/index.js"
 compatibility_date = "2026-12-03"
 
 [vars]
-CORS_ORIGINS = "http://localhost:8788"
+CORS_ORIGINS = "http://localhost:8788,http://127.0.0.1:8788"
 
 [[r2_buckets]]
-binding = "BUCKET"
+binding = "blended_workout_tracker_data"
 bucket_name = "blended-workout-tracker-data"
 
 [observability.logs]

@@ -2,6 +2,20 @@ const DEFAULT_SOURCE = __DEFAULT_PROGRAM_SOURCE__;
 
 const EMPTY_PROGRESS = () => ({ sets: {}, days: {}, weeks: {} });
 
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function log(level, message, details = {}) {
+  console[level](`[worker] ${message}`, details);
+}
+
+function getBucket(env) {
+  const bucket = env.blended_workout_tracker_data || env.BUCKET;
+  if (!bucket) throw new Error('R2 binding blended_workout_tracker_data is not configured');
+  return bucket;
+}
+
 function allowedOrigins(env) {
   return String(env.CORS_ORIGINS || '')
     .split(',')
@@ -84,8 +98,9 @@ function parseMarkdown(source) {
   }
 
   return {
-    id: 'blended-bootleg-program',
-    title: 'Blended bootleg-based program',
+    id: 'gainz-program',
+    title: 'Gainz training program',
+    startDate: todayIso(),
     weeks,
   };
 }
@@ -103,49 +118,88 @@ function normalizeProgress(value) {
 }
 
 async function readJsonObject(bucket, key, fallback) {
+  log('info', 'R2 get', { key });
   const object = await bucket.get(key);
+  log('info', 'R2 get result', { key, found: Boolean(object) });
   return object ? object.json() : fallback;
 }
 
 async function putJsonObject(bucket, key, value) {
+  log('info', 'R2 put', { key });
   await bucket.put(key, JSON.stringify(value), {
     httpMetadata: { contentType: 'application/json' },
   });
 }
 
 async function getProgram(env) {
-  const stored = await readJsonObject(env.BUCKET, 'program.json', null);
-  if (stored) return stored;
+  log('info', 'Loading program');
+  const bucket = getBucket(env);
+  const stored = await readJsonObject(bucket, 'program.json', null);
+  if (stored) {
+    if (!stored.startDate) {
+      stored.startDate = todayIso();
+      await putJsonObject(bucket, 'program.json', stored);
+    }
+    return stored;
+  }
 
   const program = parseMarkdown(DEFAULT_SOURCE);
-  await putJsonObject(env.BUCKET, 'program.json', program);
-  await env.BUCKET.put('uploads/NEW_PROGRAM_WITH_WEIGHTS.md', DEFAULT_SOURCE, {
+  await putJsonObject(bucket, 'program.json', program);
+  await bucket.put('uploads/NEW_PROGRAM_WITH_WEIGHTS.md', DEFAULT_SOURCE, {
     httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
   });
   return program;
 }
 
 async function getProgress(env) {
-  return readJsonObject(env.BUCKET, 'progress.json', EMPTY_PROGRESS());
+  log('info', 'Loading progress');
+  return readJsonObject(getBucket(env), 'progress.json', EMPTY_PROGRESS());
 }
 
 async function saveProgress(env, value) {
+  log('info', 'Saving progress');
   const progress = normalizeProgress(value);
-  await putJsonObject(env.BUCKET, 'progress.json', progress);
+  await putJsonObject(getBucket(env), 'progress.json', progress);
   return progress;
 }
 
-async function saveProgram(env, source) {
+async function saveProgram(env, source, startDate) {
+  log('info', 'Saving program import', { sourceLength: String(source || '').length });
   const program = parseMarkdown(source);
   if (!program.weeks.length) throw new Error('No Week headings found');
 
   const progress = EMPTY_PROGRESS();
-  await putJsonObject(env.BUCKET, 'program.json', program);
-  await putJsonObject(env.BUCKET, 'progress.json', progress);
-  await env.BUCKET.put(`uploads/program-${Date.now()}.md`, source, {
+  program.startDate = startDate || todayIso();
+  const bucket = getBucket(env);
+  await putJsonObject(bucket, 'program.json', program);
+  await putJsonObject(bucket, 'progress.json', progress);
+  await bucket.put(`uploads/program-${Date.now()}.md`, source, {
     httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
   });
   return { program, progress };
+}
+
+async function healthCheck(env) {
+  const startedAt = Date.now();
+  try {
+    await getBucket(env).list({ limit: 1 });
+    return {
+      ok: true,
+      api: { ok: true },
+      r2: { ok: true },
+      latencyMs: Date.now() - startedAt,
+      timestamp: new Date().toISOString(),
+    };
+  } catch (error) {
+    log('error', 'R2 health check failed', { error: error?.stack || error?.message || String(error) });
+    return {
+      ok: false,
+      api: { ok: true },
+      r2: { ok: false, error: error?.message || 'R2 unavailable' },
+      latencyMs: Date.now() - startedAt,
+      timestamp: new Date().toISOString(),
+    };
+  }
 }
 
 async function readRequestBody(request) {
@@ -155,6 +209,11 @@ async function readRequestBody(request) {
 }
 
 async function handleApi(request, env, url) {
+  if (url.pathname === '/api/health' && request.method === 'GET') {
+    const health = await healthCheck(env);
+    return json(health, health.ok ? 200 : 503, request, env);
+  }
+
   if (url.pathname === '/api/app' && request.method === 'GET') {
     return json({ program: await getProgram(env), progress: await getProgress(env) }, 200, request, env);
   }
@@ -162,15 +221,16 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/program') {
     if (request.method === 'GET') return json(await getProgram(env), 200, request, env);
     if (request.method === 'DELETE') {
-      await env.BUCKET.delete('program.json');
-      await env.BUCKET.delete('progress.json');
+      const bucket = getBucket(env);
+      await bucket.delete('program.json');
+      await bucket.delete('progress.json');
       return json({ program: await getProgram(env), progress: await getProgress(env) }, 200, request, env);
     }
     if (request.method === 'POST' || request.method === 'PUT') {
       const body = await readRequestBody(request);
       const source = typeof body === 'string' ? body : body?.source;
       if (!source) return errorResponse('Program source is required', 400, request, env);
-      return json(await saveProgram(env, source), 200, request, env);
+      return json(await saveProgram(env, source, body?.startDate), 200, request, env);
     }
   }
 
@@ -183,7 +243,10 @@ async function handleApi(request, env, url) {
   }
 
   if (url.pathname === '/api/import' && request.method === 'POST') {
-    return json(await saveProgram(env, await request.text()), 200, request, env);
+    const body = await readRequestBody(request);
+    const source = typeof body === 'string' ? body : body?.source;
+    if (!source) return errorResponse('Program source is required', 400, request, env);
+    return json(await saveProgram(env, source, body?.startDate), 200, request, env);
   }
 
   return null;
@@ -192,25 +255,46 @@ async function handleApi(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const requestId = crypto.randomUUID();
+    log('info', 'Request started', {
+      requestId,
+      method: request.method,
+      path: url.pathname,
+      origin: request.headers.get('Origin') || null,
+    });
 
     if (request.method === 'OPTIONS') {
       const origin = request.headers.get('Origin');
       if (origin && !allowedOrigins(env).includes('*') && !allowedOrigins(env).includes(origin)) {
+        log('warn', 'CORS origin rejected', { requestId, origin });
         return errorResponse('Origin is not allowed', 403, request, env);
       }
+      log('info', 'Request completed', { requestId, status: 204 });
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     }
 
     try {
       if (url.pathname.startsWith('/api/')) {
         const response = await handleApi(request, env, url);
-        if (response) return response;
+        if (response) {
+          log('info', 'Request completed', { requestId, status: response.status });
+          return response;
+        }
+        log('warn', 'API route not found', { requestId, path: url.pathname });
         return errorResponse('Not found', 404, request, env);
       }
 
+      log('warn', 'Non-API route not found', { requestId, path: url.pathname });
       return new Response('Not found', { status: 404 });
     } catch (error) {
       const status = /No Week|source is required|Progress must/.test(error?.message || '') ? 400 : 500;
+      log('error', 'Request failed', {
+        requestId,
+        method: request.method,
+        path: url.pathname,
+        status,
+        error: error?.stack || error?.message || String(error),
+      });
       return errorResponse(error?.message || 'Server error', status, request, env);
     }
   },

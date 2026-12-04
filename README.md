@@ -1,6 +1,8 @@
-# Blended Workout Tracker
+# Gainz
 
 A Cloudflare Pages workout tracker backed by a separate Cloudflare Worker and R2 bucket.
+
+Wrangler `4.171.0` requires Node.js `22.12.0` or newer.
 
 ## Project layout
 
@@ -24,7 +26,7 @@ Set `CORS_ORIGINS` in `worker/.dev.vars` to the Pages origin that will call the 
 
 ## R2
 
-`worker/wrangler.toml` declares the `BUCKET` R2 binding and the `blended-workout-tracker-data` bucket. Create it once if needed:
+`worker/wrangler.toml` declares the `blended_workout_tracker_data` R2 binding and the `blended-workout-tracker-data` bucket. Create it once if needed:
 
 ```bash
 npx wrangler r2 bucket create blended-workout-tracker-data

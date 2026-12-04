@@ -1,9 +1,64 @@
 const API_BASE_URL = '__BACKEND_URL__'.replace(/\/$/, '');
 const apiUrl = path => `${API_BASE_URL}${path}`;
+async function apiFetch(path, options = {}) {
+  const url = apiUrl(path);
+  const method = options.method || 'GET';
+  console.info('[frontend] API request', { method, path, url });
+  try {
+    const response = await fetch(url, options);
+    console.info('[frontend] API response', { method, path, status: response.status, ok: response.ok });
+    if (!response.ok) {
+      const body = await response.clone().text();
+      console.error('[frontend] API error response', { method, path, status: response.status, body });
+    }
+    return response;
+  } catch (error) {
+    console.error('[frontend] API request failed', { method, path, url, error });
+    throw error;
+  }
+}
 const app = document.getElementById('app');
 const toast = document.getElementById('toast');
+const connectionStatus = document.getElementById('connection-status');
+const startDateLabel = document.getElementById('start-date');
+const settingsButton = document.getElementById('settings-button');
+const settingsMenu = document.getElementById('settings-menu');
 let data = { program:null, progress:{sets:{},days:{},weeks:{}} };
 let view = 'today';
+const localDateIso = () => { const date = new Date(); const offset = date.getTimezoneOffset(); return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10); };
+const formatDate = value => { if (!value) return '—'; const date = new Date(`${value}T00:00:00`); return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }); };
+function weightForSet(exercise, setIndex) {
+  const weights = String(exercise.weight || '').split(',').map(weight => weight.trim()).filter(Boolean);
+  if (!weights.length) return '';
+  let cursor = 0;
+  const reps = String(exercise.setsReps || '').split(',').map(chunk => { const match = chunk.trim().match(/(\d+)x/i); return match ? Number(match[1]) : 1; });
+  for (let group = 0; group < reps.length; group++) {
+    if (setIndex < cursor + reps[group]) return weights[group] || weights[weights.length - 1];
+    cursor += reps[group];
+  }
+  return weights[weights.length - 1];
+}
+function updateStartDate() { startDateLabel.textContent = formatDate(data.program?.startDate); }
+function openSettings() { settingsMenu.hidden = !settingsMenu.hidden; settingsButton.setAttribute('aria-expanded', String(!settingsMenu.hidden)); }
+function closeSettings() { settingsMenu.hidden = true; settingsButton.setAttribute('aria-expanded', 'false'); }
+function setConnectionStatus(state, label, title) {
+  connectionStatus.className = `connection-status ${state}`;
+  connectionStatus.title = title;
+  connectionStatus.querySelector('.connection-label').textContent = label;
+}
+async function checkHealth() {
+  try {
+    const response = await apiFetch('/api/health');
+    const health = await response.json();
+    if (health.ok && health.r2?.ok) setConnectionStatus('connected', 'API · R2 connected', 'API and R2 are connected');
+    else if (health.api?.ok && !health.r2?.ok) setConnectionStatus('degraded', 'API connected · R2 unavailable', 'The API is reachable but R2 is unavailable');
+    else setConnectionStatus('offline', 'API unavailable', 'The API health check failed');
+    console.info('[frontend] Health check result', health);
+  } catch (error) {
+    setConnectionStatus('offline', 'API unavailable', 'Could not reach the API health check');
+    console.error('[frontend] Health check failed', error);
+  }
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key = (...parts) => parts.join('::');
 const setCount = value => {
@@ -28,17 +83,34 @@ function progressForDay(w,d){ let total=0,done=0; d.exercises.forEach(e=>{const 
 function renderToday(){
   if(!data.program) { app.innerHTML='<div class="empty"><h2>No program loaded</h2><p>Choose the standardized <code>NEW_PROGRAM_WITH_WEIGHTS.md</code> file above to load the program.</p></div>'; return; }
   const c=current(), p=progressForDay(c.week,c), pct=p.total?Math.round(p.done/p.total*100):0, complete=dayStatus(c.week,c)==='complete';
-  app.innerHTML='<div class="hero"><div class="card"><div class="eyebrow">Current day</div><h2>Week '+esc(c.week.number)+' · '+esc(c.title)+'</h2><div class="status-line"><span class="dot '+(complete?'complete':p.done?'progress':'')+'"></span>'+statusBadge(complete?'complete':p.done?'progress':'not-started')+' <span>'+p.done+' of '+p.total+' sets checked</span></div><div class="progress-bar"><div class="progress-fill" style="width:'+pct+'%"></div></div></div><div class="card"><div class="eyebrow">Block progress</div><div class="stat">'+data.program.weeks.filter(w=>weekStatus(w)==='complete').length+' / '+data.program.weeks.length+'</div><div class="muted">weeks complete</div></div></div><div class="day-heading"><div><div class="eyebrow">Session details</div><h2>'+esc(c.title)+'</h2></div><button class="button" id="complete-day" '+(complete?'disabled':'')+'>'+ (complete?'Day complete':'Mark day complete') +'</button></div><div class="exercise-list">'+c.exercises.map(e=>{const n=setCount(e.setsReps); return '<article class="exercise"><div class="exercise-top"><div><h3>'+esc(e.lift)+'</h3><div class="exercise-meta"><span>'+esc(e.setsReps)+'</span><span>'+esc(e.details)+'</span></div></div><div class="weight">'+esc(e.weight)+'</div></div><div class="sets">'+Array.from({length:n},(_,i)=>{const checked=!!data.progress.sets[key(c.week.id,c.id,e.id,i)]; return '<label class="set '+(checked?'done':'')+'"><input type="checkbox" data-set="'+esc(key(c.week.id,c.id,e.id,i))+'" '+(checked?'checked':'')+' /> Set '+(i+1)+'</label>';}).join('')+'</div></article>';}).join('')+'</div>';
+  app.innerHTML='<div class="hero"><div class="card"><div class="eyebrow">Current day</div><h2>Week '+esc(c.week.number)+' · '+esc(c.title)+'</h2><div class="status-line"><span class="dot '+(complete?'complete':p.done?'progress':'')+'"></span>'+statusBadge(complete?'complete':p.done?'progress':'not-started')+' <span>'+p.done+' of '+p.total+' sets checked</span></div><div class="progress-bar"><div class="progress-fill" style="width:'+pct+'%"></div></div></div><div class="card"><div class="eyebrow">Block progress</div><div class="stat">'+data.program.weeks.filter(w=>weekStatus(w)==='complete').length+' / '+data.program.weeks.length+'</div><div class="muted">weeks complete</div></div></div><div class="day-heading"><div><div class="eyebrow">Session details</div><h2>'+esc(c.title)+'</h2></div><button class="button" id="complete-day" '+(complete?'disabled':'')+'>'+ (complete?'Day complete':'Mark day complete') +'</button></div><div class="exercise-list">'+c.exercises.map(e=>{const n=setCount(e.setsReps); return '<article class="exercise"><div class="exercise-top"><div><h3>'+esc(e.lift)+'</h3><div class="exercise-meta"><span>'+esc(e.setsReps)+'</span><span>'+esc(e.details)+'</span></div></div><div class="weight">'+esc(e.weight)+'</div></div><div class="sets">'+Array.from({length:n},(_,i)=>{const checked=!!data.progress.sets[key(c.week.id,c.id,e.id,i)]; const weight=weightForSet(e,i); return '<label class="set '+(checked?'done':'')+'"><input type="checkbox" data-set="'+esc(key(c.week.id,c.id,e.id,i))+'" '+(checked?'checked':'')+' /> Set '+(i+1)+(weight?' · '+esc(weight):'')+'</label>';}).join('')+'</div></article>';}).join('')+'</div>';
   document.querySelectorAll('[data-set]').forEach(el=>el.addEventListener('change', async e=>{data.progress.sets[e.target.dataset.set]=e.target.checked; await save(); render();}));
   document.getElementById('complete-day').addEventListener('click', async()=>{data.progress.days[key(c.week.id,c.id)]=true; c.exercises.forEach(e=>{for(let i=0;i<setCount(e.setsReps);i++) data.progress.sets[key(c.week.id,c.id,e.id,i)]=true;}); if(c.week.days.every(d=>data.progress.days[key(c.week.id,d.id)])) data.progress.weeks[c.week.id]=true; await save(); render();});
 }
+function openDayModal(week, day) {
+  const modal = document.getElementById('day-modal');
+  const content = document.getElementById('day-modal-content');
+  content.innerHTML='<div class="eyebrow">Week '+esc(week.number)+'</div><h2 id="day-modal-title">'+esc(day.title)+'</h2><div class="modal-exercises">'+day.exercises.map(exercise=>'<article class="modal-exercise"><div class="modal-exercise-head"><strong>'+esc(exercise.lift)+'</strong><span class="weight">'+esc(exercise.weight)+'</span></div><div class="modal-sets">'+esc(exercise.setsReps)+' · '+esc(exercise.details)+'</div></article>').join('')+'</div>';
+  modal.hidden=false;
+  modal.setAttribute('aria-hidden','false');
+  document.getElementById('close-day-modal').focus();
+}
+function closeDayModal() { const modal=document.getElementById('day-modal'); modal.hidden=true; modal.setAttribute('aria-hidden','true'); }
 function renderList(){
   if(!data.program){renderToday();return;}
-  app.innerHTML='<div class="card"><div class="eyebrow">Program map</div><h2>Weeks and days</h2><p class="muted" style="margin-top:7px">The next incomplete day is highlighted. Set progress rolls up into day and week status.</p></div><div class="list" style="margin-top:16px">'+data.program.weeks.map(w=>'<section class="week"><div class="week-head"><strong>Week '+esc(w.number)+'</strong>'+statusBadge(weekStatus(w))+'</div>'+w.days.map(d=>{const c=current(); const is=c?.id===d.id&&c?.week.id===w.id; return '<div class="day-row '+(is?'current':'')+'"><div><strong>'+esc(d.title)+'</strong><div class="muted">'+progressForDay(w,d).done+' / '+progressForDay(w,d).total+' sets</div></div>'+statusBadge(dayStatus(w,d))+'</div>';}).join('')+'</section>').join('')+'</div>';
+  app.innerHTML='<div class="card"><div class="eyebrow">Program map</div><h2>Weeks and days</h2><p class="muted" style="margin-top:7px">Select any day to preview its exercises. The next incomplete day is highlighted.</p></div><div class="list" style="margin-top:16px">'+data.program.weeks.map(w=>'<section class="week"><div class="week-head"><strong>Week '+esc(w.number)+'</strong>'+statusBadge(weekStatus(w))+'</div>'+w.days.map(d=>{const c=current(); const is=c?.id===d.id&&c?.week.id===w.id; return '<div class="day-row '+(is?'current':'')+'" data-preview-week="'+esc(w.id)+'" data-preview-day="'+esc(d.id)+'" role="button" tabindex="0"><div><strong>'+esc(d.title)+'</strong><div class="muted">'+progressForDay(w,d).done+' / '+progressForDay(w,d).total+' sets · View details</div></div>'+statusBadge(dayStatus(w,d))+'</div>';}).join('')+'</section>').join('')+'</div>';
+  document.querySelectorAll('[data-preview-day]').forEach(row=>{const show=()=>{const week=data.program.weeks.find(w=>w.id===row.dataset.previewWeek);const day=week?.days.find(d=>d.id===row.dataset.previewDay);if(week&&day)openDayModal(week,day);};row.addEventListener('click',show);row.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();show();}});});
 }
-function render(){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view)); view==='today'?renderToday():renderList();}
-async function save(){const r=await fetch(apiUrl('/api/progress'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data.progress)}); if(!r.ok) flash('Could not save progress');}
+function render(){updateStartDate();document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view)); view==='today'?renderToday():renderList();}
+async function save(){try{const r=await apiFetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data.progress)}); if(!r.ok) flash('Could not save progress');}catch{flash('Could not connect to the API');}}
 function flash(message){toast.textContent=message;toast.style.display='block';setTimeout(()=>toast.style.display='none',2200);}
+settingsButton.addEventListener('click', openSettings);
+document.addEventListener('click', event=>{if(!event.target.closest('.settings'))closeSettings();});
+document.getElementById('close-day-modal').addEventListener('click', closeDayModal);
+document.querySelector('[data-close-modal]').addEventListener('click', closeDayModal);
+document.addEventListener('keydown', event=>{if(event.key==='Escape'){closeSettings();closeDayModal();}});
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{view=t.dataset.view;render();}));
-document.getElementById('file-input').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const text=await f.text();const r=await fetch(apiUrl('/api/import'),{method:'POST',headers:{'content-type':'text/plain'},body:text});if(!r.ok){flash('Import failed');return;}data=await r.json();view='today';render();flash('Program loaded and saved');});
-fetch(apiUrl('/api/app')).then(r=>r.json()).then(x=>{data=x;render();}).catch(()=>{app.innerHTML='<div class="empty">Unable to load saved program data.</div>';});
+checkHealth();
+setInterval(checkHealth, 30000);
+document.getElementById('file-input').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const text=await f.text();try{const r=await apiFetch('/api/import',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({source:text,startDate:localDateIso()})});if(!r.ok){flash('Import failed');return;}data=await r.json();closeSettings();view='today';render();flash('Program loaded and saved');}catch{flash('Could not connect to the API');}});
+apiFetch('/api/app').then(r=>{if(!r.ok)throw new Error(`API returned ${r.status}`);return r.json();}).then(x=>{data=x;render();}).catch(error=>{console.error('[frontend] Initial app load failed', error);app.innerHTML='<div class="empty">Unable to load saved program data. Open the browser console for details.</div>';});
