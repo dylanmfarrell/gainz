@@ -38,6 +38,18 @@ function weightForSet(exercise, setIndex) {
   }
   return weights[weights.length - 1];
 }
+function repsForSet(exercise, setIndex) {
+  const groups = String(exercise.setsReps || '').split(',').map(chunk => {
+    const match = chunk.trim().match(/(\d+)x(\d+)/i);
+    return match ? {sets:Number(match[1]), reps:Number(match[2])} : {sets:1, reps:1};
+  });
+  let cursor = 0;
+  for (const group of groups) {
+    if (setIndex < cursor + group.sets) return String(group.reps);
+    cursor += group.sets;
+  }
+  return String(groups[groups.length - 1]?.reps || 1);
+}
 function numericWeight(value) {
   const text = String(value || '');
   if (!text || /\bBW\b/i.test(text)) return null;
@@ -48,11 +60,12 @@ function numericWeight(value) {
 }
 function exerciseMetric(exercise) {
   const chunks = String(exercise.setsReps || '').split(',').map(chunk => chunk.trim());
-  const reps = chunks.map(chunk => { const match = chunk.match(/(\d+)x/i); return match ? Number(match[1]) : 1; });
-  const weights = chunks.map((_, index) => numericWeight(weightForSet(exercise, index)));
-  const values = weights.map((weight, index) => weight == null ? null : weight * reps[index]).filter(value => value != null);
+  const groups = chunks.map(chunk => { const match = chunk.match(/(\d+)x(\d+)/i); return match ? {sets:Number(match[1]), reps:Number(match[2])} : {sets:1, reps:1}; });
+  const weightGroups = String(exercise.weight || '').split(',').map(weight => weight.trim());
+  const weights = chunks.map((_, index) => numericWeight(weightGroups[index] || weightGroups[weightGroups.length - 1]));
+  const values = weights.map((weight, index) => weight == null ? null : weight * groups[index].reps * groups[index].sets).filter(value => value != null);
   if (!values.length) return null;
-  const fluctuates = new Set(reps).size > 1;
+  const fluctuates = new Set(groups.map(group => group.reps)).size > 1;
   return { value: fluctuates ? values.reduce((sum, value) => sum + value, 0) : values.reduce((sum, value) => sum + value, 0) / values.length, adjusted: fluctuates };
 }
 function exerciseLogged(week, day, exercise) {
@@ -134,7 +147,7 @@ function progressForDay(w,d){ let total=0,done=0; d.exercises.forEach(e=>{const 
 function renderToday(){
   if(!data.program) { app.innerHTML='<div class="empty"><h2>No program loaded</h2><p>Choose the standardized <code>NEW_PROGRAM_WITH_WEIGHTS.md</code> file above to load the program.</p></div>'; return; }
   const c=current(), p=progressForDay(c.week,c), pct=p.total?Math.round(p.done/p.total*100):0, complete=dayStatus(c.week,c)==='complete';
-  app.innerHTML='<div class="hero"><div class="card"><div class="eyebrow">Current day</div><h2>Week '+esc(c.week.number)+' · '+esc(c.title)+'</h2><div class="status-line"><span class="dot '+(complete?'complete':p.done?'progress':'')+'"></span>'+statusBadge(complete?'complete':p.done?'progress':'not-started')+' <span>'+p.done+' of '+p.total+' sets checked</span></div><div class="progress-bar"><div class="progress-fill" style="width:'+pct+'%"></div></div></div><div class="card"><div class="eyebrow">Block progress</div><div class="stat">'+data.program.weeks.filter(w=>weekStatus(w)==='complete').length+' / '+data.program.weeks.length+'</div><div class="muted">weeks complete</div></div></div><div class="day-heading"><div><div class="eyebrow">Session details</div><h2>'+esc(c.title)+'</h2></div><button class="button" id="complete-day" '+(complete?'disabled':'')+'>'+ (complete?'Day complete':'Mark day complete') +'</button></div><div class="exercise-list">'+c.exercises.map(e=>{const n=setCount(e.setsReps); return '<article class="exercise"><div class="exercise-top"><div><h3>'+esc(e.lift)+'</h3><div class="exercise-meta"><span>'+esc(e.setsReps)+'</span><span>'+esc(e.details)+'</span></div></div><div class="weight">'+esc(e.weight)+'</div></div><div class="sets">'+Array.from({length:n},(_,i)=>{const checked=!!data.progress.sets[key(c.week.id,c.id,e.id,i)]; const weight=weightForSet(e,i); return '<label class="set '+(checked?'done':'')+'"><input type="checkbox" data-set="'+esc(key(c.week.id,c.id,e.id,i))+'" '+(checked?'checked':'')+' /> Set '+(i+1)+(weight?' · '+esc(weight):'')+'</label>';}).join('')+'</div></article>';}).join('')+'</div>';
+  app.innerHTML='<div class="hero"><div class="card"><div class="eyebrow">Current day</div><h2>Week '+esc(c.week.number)+' · '+esc(c.title)+'</h2><div class="status-line"><span class="dot '+(complete?'complete':p.done?'progress':'')+'"></span>'+statusBadge(complete?'complete':p.done?'progress':'not-started')+' <span>'+p.done+' of '+p.total+' sets checked</span></div><div class="progress-bar"><div class="progress-fill" style="width:'+pct+'%"></div></div></div><div class="card"><div class="eyebrow">Block progress</div><div class="stat">'+data.program.weeks.filter(w=>weekStatus(w)==='complete').length+' / '+data.program.weeks.length+'</div><div class="muted">weeks complete</div></div></div><div class="day-heading"><div><div class="eyebrow">Session details</div><h2>'+esc(c.title)+'</h2></div><button class="button" id="complete-day" '+(complete?'disabled':'')+'>'+ (complete?'Day complete':'Mark day complete') +'</button></div><div class="exercise-list">'+c.exercises.map(e=>{const n=setCount(e.setsReps); return '<article class="exercise"><div class="exercise-top"><div><h3>'+esc(e.lift)+'</h3><div class="exercise-meta"><span>'+esc(e.setsReps)+'</span><span>'+esc(e.details)+'</span></div></div><div class="weight">'+esc(e.weight)+'</div></div><div class="sets">'+Array.from({length:n},(_,i)=>{const checked=!!data.progress.sets[key(c.week.id,c.id,e.id,i)]; const weight=weightForSet(e,i); const reps=repsForSet(e,i); return '<label class="set '+(checked?'done':'')+'"><input type="checkbox" data-set="'+esc(key(c.week.id,c.id,e.id,i))+'" '+(checked?'checked':'')+' /> Set '+(i+1)+' · '+esc(reps)+' reps'+(weight?' · '+esc(weight):'')+'</label>';}).join('')+'</div></article>';}).join('')+'</div>';
   document.querySelectorAll('[data-set]').forEach(el=>el.addEventListener('change', async e=>{data.progress.sets[e.target.dataset.set]=e.target.checked; await save(); render();}));
   document.getElementById('complete-day').addEventListener('click', async()=>{data.progress.days[key(c.week.id,c.id)]=true; c.exercises.forEach(e=>{for(let i=0;i<setCount(e.setsReps);i++) data.progress.sets[key(c.week.id,c.id,e.id,i)]=true;}); if(c.week.days.every(d=>data.progress.days[key(c.week.id,d.id)])) data.progress.weeks[c.week.id]=true; await save(); render();});
 }
