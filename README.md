@@ -55,6 +55,7 @@ npm run dev:frontend
 ```
 
 The frontend build reads `frontend/.env` and injects `BACKEND_URL` into the browser bundle.
+For Cloudflare deployment, replace the placeholder `BACKEND_URL` in `frontend/wrangler.toml`; `npm run deploy:frontend` uses the Wrangler-configured value.
 
 ## Deploy
 

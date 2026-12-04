@@ -4,7 +4,7 @@ main = "dist/index.js"
 compatibility_date = "2026-12-03"
 
 [vars]
-CORS_ORIGINS = "http://localhost:8788,http://127.0.0.1:8788"
+CORS_ORIGINS = "http://localhost:8788,http://127.0.0.1:8788,https://gainz.dylanmfarrell.workers.dev"
 
 [[r2_buckets]]
 binding = "blended_workout_tracker_data"

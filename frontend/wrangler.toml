@@ -2,6 +2,10 @@ name = "gainz"
 compatibility_date = "2026-12-03"
 pages_build_output_dir = "dist"
 
+[vars]
+# Replace the placeholder with the deployed API Worker URL before deploying Pages.
+BACKEND_URL = "https://gainz-api.dylanmfarrell.workers.dev"
+
 [assets]
 directory = "./dist"
 

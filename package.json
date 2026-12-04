@@ -4,10 +4,11 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:cloudflare": "node scripts/build.mjs --cloudflare",
     "dev": "npm run dev:frontend",
     "dev:frontend": "npm run build && cd frontend && wrangler pages dev dist",
     "dev:worker": "npm run build && wrangler dev --config worker/wrangler.toml",
-    "deploy:frontend": "npm run build && cd frontend && wrangler pages deploy dist",
+    "deploy:frontend": "npm run build:cloudflare && cd frontend && wrangler pages deploy dist",
     "deploy:worker": "npm run build && wrangler deploy --config worker/wrangler.toml"
   },
   "devDependencies": {
