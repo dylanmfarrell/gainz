@@ -58,15 +58,15 @@ function numericWeight(value) {
   const match = text.match(/\d+(?:\.\d+)?/);
   return match ? Number(match[0]) : null;
 }
-function exerciseMetric(exercise) {
+function exerciseProgression(exercise) {
   const chunks = String(exercise.setsReps || '').split(',').map(chunk => chunk.trim());
   const groups = chunks.map(chunk => { const match = chunk.match(/(\d+)x(\d+)/i); return match ? {sets:Number(match[1]), reps:Number(match[2])} : {sets:1, reps:1}; });
   const weightGroups = String(exercise.weight || '').split(',').map(weight => weight.trim());
   const weights = chunks.map((_, index) => numericWeight(weightGroups[index] || weightGroups[weightGroups.length - 1]));
-  const values = weights.map((weight, index) => weight == null ? null : weight * groups[index].reps * groups[index].sets).filter(value => value != null);
-  if (!values.length) return null;
-  const fluctuates = new Set(groups.map(group => group.reps)).size > 1;
-  return { value: fluctuates ? values.reduce((sum, value) => sum + value, 0) : values.reduce((sum, value) => sum + value, 0) / values.length, adjusted: fluctuates };
+  const candidates = weights.map((weight, index) => weight == null ? null : { value:weight, label:`${groups[index].sets}x${groups[index].reps}` }).filter(Boolean);
+  if (!candidates.length) return null;
+  const topWeight = Math.max(...candidates.map(candidate => candidate.value));
+  return { value:topWeight, label:candidates.filter(candidate => candidate.value === topWeight).map(candidate => candidate.label).join(' / ') };
 }
 function exerciseLogged(week, day, exercise) {
   return Array.from({length:setCount(exercise.setsReps)},(_,index)=>data.progress.sets[key(week.id,day.id,exercise.id,index)]).some(Boolean);
@@ -74,9 +74,11 @@ function exerciseLogged(week, day, exercise) {
 function metricSeries(lift) {
   return data.program.weeks.map(week => {
     const matches = week.days.flatMap(day => day.exercises.filter(exercise => exercise.lift === lift).map(exercise => ({exercise, day})));
-    const metrics = matches.map(match => ({...exerciseMetric(match.exercise), actual:exerciseLogged(week,match.day,match.exercise)})).filter(point => point.value != null);
-    if (!metrics.length) return {week:week.number, value:null, actual:false, adjusted:false};
-    return {week:week.number, value:metrics.reduce((sum, point) => sum + point.value, 0) / metrics.length, actual:metrics.some(point => point.actual), adjusted:metrics.some(point => point.adjusted)};
+    const metrics = matches.map(match => ({...exerciseProgression(match.exercise), actual:exerciseLogged(week,match.day,match.exercise)})).filter(point => point.value != null);
+    if (!metrics.length) return {week:week.number, value:null, actual:false, label:''};
+    const top = Math.max(...metrics.map(point => point.value));
+    const topMetrics = metrics.filter(point => point.value === top);
+    return {week:week.number, value:top, actual:metrics.some(point => point.actual), label:topMetrics.map(point => point.label).join(' / ')};
   });
 }
 function metricChart(points) {
@@ -94,13 +96,13 @@ function metricChart(points) {
   const labels=points.map((point,index)=>{const x=left+(index*xStep);return `<text class="metric-axis" text-anchor="middle" x="${x}" y="${height-10}">W${point.week}</text>`;}).join('');
   const actualLine=actual.length>1?`<polyline class="metric-line" points="${polyline(actual)}"/>`:'';
   const projectedLine=projected.length>1?`<polyline class="metric-line projected" points="${polyline(projected)}"/>`:'';
-  const circles=mapped.filter(Boolean).map(point=>`<circle class="metric-point" cx="${point.x}" cy="${point.y}" r="4"><title>Week ${point.week}: ${point.value.toFixed(1)}${point.actual?' actual':' projected'}</title></circle>`).join('');
+  const circles=mapped.filter(Boolean).map(point=>`<circle class="metric-point" cx="${point.x}" cy="${point.y}" r="4"><title>Week ${point.week}: ${point.value.toFixed(1)} lb · ${esc(point.label)} · ${point.actual?'actual':'projected'}</title></circle><text class="metric-axis" text-anchor="middle" x="${point.x}" y="${Math.max(12,point.y-9)}">${esc(point.label)}</text>`).join('');
   return `<svg class="metric-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Lift progression chart">${grid}${actualLine}${projectedLine}${circles}${labels}</svg>`;
 }
 function renderMetrics(){
   if(!data.program){renderToday();return;}
   const lifts=[...new Set(data.program.weeks.flatMap(week=>week.days.flatMap(day=>day.exercises.map(exercise=>exercise.lift))))].sort((a,b)=>a.localeCompare(b));
-  app.innerHTML='<div class="card"><div class="eyebrow">Progression</div><h2>Lift metrics</h2><p class="muted" style="margin-top:7px">Solid lines show logged work; dotted lines show projected program values. Variable-rep work uses reps × weight.</p><div class="metric-legend"><span><i class="legend-line"></i>Actual</span><span><i class="legend-line dotted"></i>Projected</span></div></div><div class="metrics-list" style="margin-top:16px">'+lifts.map(lift=>{const points=metricSeries(lift);const adjusted=points.some(point=>point.adjusted);return '<article class="metric-card"><h3>'+esc(lift)+'</h3><div class="metric-subtitle">'+(adjusted?'Adjusted workload (reps × weight)':'Weight')+'</div>'+metricChart(points)+'</article>';}).join('')+'</div>';
+  app.innerHTML='<div class="card"><div class="eyebrow">Progression</div><h2>Lift metrics</h2><p class="muted" style="margin-top:7px">Planned weight is treated as actual weight. Solid lines show completed weeks; dotted lines show projected weeks. Each point is the heaviest working weight, labeled with its sets and reps.</p><div class="metric-legend"><span><i class="legend-line"></i>Actual</span><span><i class="legend-line dotted"></i>Projected</span></div></div><div class="metrics-list" style="margin-top:16px">'+lifts.map(lift=>'<article class="metric-card"><h3>'+esc(lift)+'</h3><div class="metric-subtitle">Heaviest working weight · point labels show sets × reps</div>'+metricChart(metricSeries(lift))+'</article>').join('')+'</div>';
 }
 function updateStartDate() { startDateLabel.textContent = formatDate(data.program?.startDate); }
 function openSettings() { settingsMenu.hidden = !settingsMenu.hidden; settingsButton.setAttribute('aria-expanded', String(!settingsMenu.hidden)); }

@@ -20,8 +20,9 @@ Gainz is a Cloudflare Pages workout tracker for a structured, multi-week strengt
 - Responsive dark interface for desktop and mobile layouts.
 - Metrics tab with an individual SVG line chart for each lift.
 - Metrics charts use weeks on the x-axis and weight on the y-axis.
-- Variable-rep prescriptions use reps × weight as an adjusted workload value.
-- Solid chart segments represent logged/completed work; dotted segments represent projected future weeks.
+- Each week uses the heaviest planned working weight for the lift.
+- Point labels show the applicable sets and reps, including variable-rep prescriptions.
+- Solid chart segments represent completed weeks using planned weights; dotted segments represent projected future weeks.
 
 ## Connection monitoring
 
