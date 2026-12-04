@@ -75,5 +75,18 @@ h1 { font-size:clamp(30px,5vw,52px); letter-spacing:-.05em; line-height:1; }
 .modal-exercise { padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); }
 .modal-exercise-head { display:flex; justify-content:space-between; gap:12px; }
 .modal-sets { color:var(--muted); font-size:14px; margin-top:5px; }
+.metrics-list { display:grid; gap:14px; }
+.metric-card { background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:16px; }
+.metric-card h3 { margin:0; font-size:18px; }
+.metric-subtitle { color:var(--muted); font-size:13px; margin-top:4px; }
+.metric-chart { width:100%; height:auto; display:block; margin-top:10px; }
+.metric-axis { fill:var(--muted); font-size:11px; }
+.metric-grid { stroke:var(--line); stroke-width:1; }
+.metric-line { fill:none; stroke:var(--accent); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.metric-line.projected { stroke-dasharray:2 8; opacity:.8; }
+.metric-point { fill:var(--accent); stroke:var(--panel); stroke-width:2; }
+.metric-legend { display:flex; gap:16px; color:var(--muted); font-size:12px; margin-top:4px; }
+.legend-line { display:inline-block; width:25px; border-top:3px solid var(--accent); vertical-align:middle; margin-right:5px; }
+.legend-line.dotted { border-top-style:dotted; }
 .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:10px 14px; border-radius:10px; font-weight:700; display:none; }
 @media (max-width:720px) { .shell{width:min(100% - 20px,1120px);padding-top:20px} header,.hero{display:block} .header-tools{align-items:flex-start;margin-top:18px} .settings-menu{left:0;right:auto} .card + .card{margin-top:12px} .day-heading{display:block} .day-heading .button{margin-top:12px} .exercise-top{display:block} .weight{display:block;margin-top:7px} }

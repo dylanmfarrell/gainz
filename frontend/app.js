@@ -38,6 +38,57 @@ function weightForSet(exercise, setIndex) {
   }
   return weights[weights.length - 1];
 }
+function numericWeight(value) {
+  const text = String(value || '');
+  if (!text || /\bBW\b/i.test(text)) return null;
+  const range = text.match(/(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)/i);
+  if (range) return (Number(range[1]) + Number(range[2])) / 2;
+  const match = text.match(/\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : null;
+}
+function exerciseMetric(exercise) {
+  const chunks = String(exercise.setsReps || '').split(',').map(chunk => chunk.trim());
+  const reps = chunks.map(chunk => { const match = chunk.match(/(\d+)x/i); return match ? Number(match[1]) : 1; });
+  const weights = chunks.map((_, index) => numericWeight(weightForSet(exercise, index)));
+  const values = weights.map((weight, index) => weight == null ? null : weight * reps[index]).filter(value => value != null);
+  if (!values.length) return null;
+  const fluctuates = new Set(reps).size > 1;
+  return { value: fluctuates ? values.reduce((sum, value) => sum + value, 0) : values.reduce((sum, value) => sum + value, 0) / values.length, adjusted: fluctuates };
+}
+function exerciseLogged(week, day, exercise) {
+  return Array.from({length:setCount(exercise.setsReps)},(_,index)=>data.progress.sets[key(week.id,day.id,exercise.id,index)]).some(Boolean);
+}
+function metricSeries(lift) {
+  return data.program.weeks.map(week => {
+    const matches = week.days.flatMap(day => day.exercises.filter(exercise => exercise.lift === lift).map(exercise => ({exercise, day})));
+    const metrics = matches.map(match => ({...exerciseMetric(match.exercise), actual:exerciseLogged(week,match.day,match.exercise)})).filter(point => point.value != null);
+    if (!metrics.length) return {week:week.number, value:null, actual:false, adjusted:false};
+    return {week:week.number, value:metrics.reduce((sum, point) => sum + point.value, 0) / metrics.length, actual:metrics.some(point => point.actual), adjusted:metrics.some(point => point.adjusted)};
+  });
+}
+function metricChart(points) {
+  const usable = points.filter(point => point.value != null);
+  if (!usable.length) return '<div class="empty">No numeric weight data available for this lift.</div>';
+  const width=560, height=250, left=46, right=16, top=18, bottom=38, plotWidth=width-left-right, plotHeight=height-top-bottom;
+  const values=usable.map(point=>point.value), min=Math.min(...values), max=Math.max(...values), range=max===min?Math.max(1,max*.1):max-min;
+  const low=min-(range*.1), high=max+(range*.1);
+  const xStep=plotWidth/Math.max(1,points.length-1), coordinate=(point,index)=>({x:left+(index*xStep),y:top+((high-point.value)/(high-low))*plotHeight});
+  const mapped=points.map((point,index)=>point.value==null?null:{...point,...coordinate(point,index)});
+  const actual=mapped.filter(Boolean).filter(point=>point.actual), lastActual=actual.length?mapped.indexOf(actual[actual.length-1]):-1;
+  const projected=mapped.filter((point,index)=>point&&(!point.actual||index>=lastActual));
+  const polyline=series=>series.map(point=>`${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
+  const grid=[0,1,2,3].map(index=>{const y=top+index*(plotHeight/3);const value=high-index*((high-low)/3);return `<line class="metric-grid" x1="${left}" x2="${width-right}" y1="${y}" y2="${y}"/><text class="metric-axis" x="4" y="${y+4}">${Math.round(value)}</text>`;}).join('');
+  const labels=points.map((point,index)=>{const x=left+(index*xStep);return `<text class="metric-axis" text-anchor="middle" x="${x}" y="${height-10}">W${point.week}</text>`;}).join('');
+  const actualLine=actual.length>1?`<polyline class="metric-line" points="${polyline(actual)}"/>`:'';
+  const projectedLine=projected.length>1?`<polyline class="metric-line projected" points="${polyline(projected)}"/>`:'';
+  const circles=mapped.filter(Boolean).map(point=>`<circle class="metric-point" cx="${point.x}" cy="${point.y}" r="4"><title>Week ${point.week}: ${point.value.toFixed(1)}${point.actual?' actual':' projected'}</title></circle>`).join('');
+  return `<svg class="metric-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Lift progression chart">${grid}${actualLine}${projectedLine}${circles}${labels}</svg>`;
+}
+function renderMetrics(){
+  if(!data.program){renderToday();return;}
+  const lifts=[...new Set(data.program.weeks.flatMap(week=>week.days.flatMap(day=>day.exercises.map(exercise=>exercise.lift))))].sort((a,b)=>a.localeCompare(b));
+  app.innerHTML='<div class="card"><div class="eyebrow">Progression</div><h2>Lift metrics</h2><p class="muted" style="margin-top:7px">Solid lines show logged work; dotted lines show projected program values. Variable-rep work uses reps × weight.</p><div class="metric-legend"><span><i class="legend-line"></i>Actual</span><span><i class="legend-line dotted"></i>Projected</span></div></div><div class="metrics-list" style="margin-top:16px">'+lifts.map(lift=>{const points=metricSeries(lift);const adjusted=points.some(point=>point.adjusted);return '<article class="metric-card"><h3>'+esc(lift)+'</h3><div class="metric-subtitle">'+(adjusted?'Adjusted workload (reps × weight)':'Weight')+'</div>'+metricChart(points)+'</article>';}).join('')+'</div>';
+}
 function updateStartDate() { startDateLabel.textContent = formatDate(data.program?.startDate); }
 function openSettings() { settingsMenu.hidden = !settingsMenu.hidden; settingsButton.setAttribute('aria-expanded', String(!settingsMenu.hidden)); }
 function closeSettings() { settingsMenu.hidden = true; settingsButton.setAttribute('aria-expanded', 'false'); }
@@ -101,7 +152,7 @@ function renderList(){
   app.innerHTML='<div class="card"><div class="eyebrow">Program map</div><h2>Weeks and days</h2><p class="muted" style="margin-top:7px">Select any day to preview its exercises. The next incomplete day is highlighted.</p></div><div class="list" style="margin-top:16px">'+data.program.weeks.map(w=>'<section class="week"><div class="week-head"><strong>Week '+esc(w.number)+'</strong>'+statusBadge(weekStatus(w))+'</div>'+w.days.map(d=>{const c=current(); const is=c?.id===d.id&&c?.week.id===w.id; return '<div class="day-row '+(is?'current':'')+'" data-preview-week="'+esc(w.id)+'" data-preview-day="'+esc(d.id)+'" role="button" tabindex="0"><div><strong>'+esc(d.title)+'</strong><div class="muted">'+progressForDay(w,d).done+' / '+progressForDay(w,d).total+' sets · View details</div></div>'+statusBadge(dayStatus(w,d))+'</div>';}).join('')+'</section>').join('')+'</div>';
   document.querySelectorAll('[data-preview-day]').forEach(row=>{const show=()=>{const week=data.program.weeks.find(w=>w.id===row.dataset.previewWeek);const day=week?.days.find(d=>d.id===row.dataset.previewDay);if(week&&day)openDayModal(week,day);};row.addEventListener('click',show);row.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();show();}});});
 }
-function render(){updateStartDate();document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view)); view==='today'?renderToday():renderList();}
+function render(){updateStartDate();document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view)); view==='today'?renderToday():view==='list'?renderList():renderMetrics();}
 async function save(){try{const r=await apiFetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data.progress)}); if(!r.ok) flash('Could not save progress');}catch{flash('Could not connect to the API');}}
 function flash(message){toast.textContent=message;toast.style.display='block';setTimeout(()=>toast.style.display='none',2200);}
 settingsButton.addEventListener('click', openSettings);
