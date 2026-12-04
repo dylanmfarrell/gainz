@@ -1,4 +1,5 @@
-name = "blended-workout-tracker-api"
+# worker/wrangler.toml
+name = 'gainz-api'
 main = "dist/index.js"
 compatibility_date = "2026-12-03"
 
@@ -12,3 +13,4 @@ bucket_name = "blended-workout-tracker-data"
 [observability.logs]
 enabled = true
 invocation_logs = true
+persist = true
