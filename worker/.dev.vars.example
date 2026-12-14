@@ -1,2 +1,10 @@
 # Comma-separated origins allowed to call the API.
 CORS_ORIGINS=http://localhost:8788,http://127.0.0.1:8788,https://your-pages-domain.pages.dev
+# Keep the real key in worker/.dev.vars locally or as a Wrangler secret in production.
+OPENAI_API_KEY=replace-with-openai-api-key
+OPENAI_MODEL=gpt-4o-mini
+OPENAI_MAX_INPUT_TOKENS=20000
+OPENAI_ESTIMATED_OUTPUT_TOKENS=1600
+# Optional model pricing, USD per 1M tokens. Leave blank to show token counts only.
+OPENAI_INPUT_USD_PER_1M=
+OPENAI_OUTPUT_USD_PER_1M=

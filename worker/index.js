@@ -1,3 +1,4 @@
+import { buildOpenAIRequest, countInputTokens, costEstimate, generateProgram, normalizeGeneratedProgram } from './features/generator/index.js';
 const DEFAULT_SOURCE = __DEFAULT_PROGRAM_SOURCE__;
 
 const EMPTY_PROGRESS = () => ({ sets: {}, days: {}, weeks: {} });
@@ -208,6 +209,34 @@ async function readRequestBody(request) {
   return request.text();
 }
 
+async function buildGeneratorContext(env, body) {
+  const program = await getProgram(env);
+  const progress = await getProgress(env);
+  const request = buildOpenAIRequest(program, progress, body || {}, env);
+  const inputTokens = await countInputTokens(env, request);
+  const maxInputTokens = Number(env.OPENAI_MAX_INPUT_TOKENS || 20000);
+  if (inputTokens > maxInputTokens) {
+    const error = new Error(`Generator request is too large: ${inputTokens} input tokens exceeds the ${maxInputTokens} token limit`);
+    error.status = 413;
+    throw error;
+  }
+  return { program, progress, request, tokenEstimate: { ...costEstimate(env, inputTokens), maxInputTokens } };
+}
+
+async function activateGeneratedProgram(env, nextProgram) {
+  if (!nextProgram || !Array.isArray(nextProgram.weeks) || !nextProgram.weeks.length) {
+    throw new Error('A generated program with at least one week is required');
+  }
+  const bucket = getBucket(env);
+  const current = await getProgram(env);
+  await putJsonObject(bucket, `programs/${current.id || 'current'}-${Date.now()}.json`, current);
+  const program = { ...nextProgram, startDate: todayIso() };
+  await putJsonObject(bucket, 'program.json', program);
+  const progress = EMPTY_PROGRESS();
+  await putJsonObject(bucket, 'progress.json', progress);
+  return { program, progress };
+}
+
 async function handleApi(request, env, url) {
   if (url.pathname === '/api/health' && request.method === 'GET') {
     const health = await healthCheck(env);
@@ -216,6 +245,25 @@ async function handleApi(request, env, url) {
 
   if (url.pathname === '/api/app' && request.method === 'GET') {
     return json({ program: await getProgram(env), progress: await getProgress(env) }, 200, request, env);
+  }
+
+  if (url.pathname === '/api/program/next/estimate' && request.method === 'POST') {
+    const body = await readRequestBody(request);
+    const context = await buildGeneratorContext(env, typeof body === 'object' ? body : {});
+    return json({ ok: true, model: context.request.model, ...context.tokenEstimate }, 200, request, env);
+  }
+
+  if (url.pathname === '/api/program/next/preview' && request.method === 'POST') {
+    const body = await readRequestBody(request);
+    const context = await buildGeneratorContext(env, typeof body === 'object' ? body : {});
+    const generated = await generateProgram(env, context.request);
+    const program = normalizeGeneratedProgram(generated, todayIso());
+    return json({ ok: true, program, tokenEstimate: context.tokenEstimate, sourceProgramId: context.program.id }, 200, request, env);
+  }
+
+  if (url.pathname === '/api/program/next/activate' && request.method === 'POST') {
+    const body = await readRequestBody(request);
+    return json({ ok: true, ...(await activateGeneratedProgram(env, body?.program)) }, 200, request, env);
   }
 
   if (url.pathname === '/api/program') {
@@ -287,7 +335,7 @@ export default {
       log('warn', 'Non-API route not found', { requestId, path: url.pathname });
       return new Response('Not found', { status: 404 });
     } catch (error) {
-      const status = /No Week|source is required|Progress must/.test(error?.message || '') ? 400 : 500;
+      const status = error?.status || (/Current program must/.test(error?.message || '') ? 409 : /OPENAI_API_KEY|OpenAI/.test(error?.message || '') ? 503 : /No Week|source is required|Progress must/.test(error?.message || '') ? 400 : 500);
       log('error', 'Request failed', {
         requestId,
         method: request.method,

@@ -24,6 +24,14 @@ Set `BACKEND_URL` in `frontend/.env` to the public URL of the API Worker. For lo
 
 Set `CORS_ORIGINS` in `worker/.dev.vars` to the Pages origin that will call the API. Multiple origins can be comma-separated.
 
+The generator keeps the OpenAI key server-side. For local development, set `OPENAI_API_KEY` in `worker/.dev.vars`; for production, add it as a Worker secret:
+
+```bash
+npx wrangler secret put OPENAI_API_KEY --config worker/wrangler.toml
+```
+
+Optional `OPENAI_INPUT_USD_PER_1M` and `OPENAI_OUTPUT_USD_PER_1M` values enable dollar estimates. Without them, the UI still displays token counts.
+
 ## R2
 
 `worker/wrangler.toml` declares the `blended_workout_tracker_data` R2 binding and the `blended-workout-tracker-data` bucket. Create it once if needed:
@@ -53,6 +61,27 @@ Run the Pages frontend in another:
 ```bash
 npm run dev:frontend
 ```
+
+Run the keyless generator development tests:
+
+```bash
+npm run test:generator
+```
+
+These tests do not call OpenAI or require an API key. They verify the performance summary, structured generator request, token-cost calculation, mocked token-count endpoint handling, and generated-program normalization. Use the real generator through the frontend after configuring `OPENAI_API_KEY` in the Worker.
+
+Run the opt-in OpenAI integration test with the model configured for the test process. It will use `worker/.dev.vars` automatically when that file exists, or environment variables when supplied:
+
+```powershell
+$env:OPENAI_API_KEY = "your-api-key"
+$env:OPENAI_MODEL = "gpt-6-luna"
+$env:OPENAI_MAX_INPUT_TOKENS = "20000"
+npm run test:generator:integration
+```
+
+The integration test calls the input-token counting endpoint first, refuses to generate if the request exceeds the configured limit, then calls the Responses API and validates the returned program. It uses a small fixture program to keep the request and cost low. If `OPENAI_API_KEY` is not set, the test is skipped.
+
+The API account must have available credits for the generation request; token counting may succeed even when generation is later rejected for billing or quota reasons.
 
 The frontend build reads `frontend/.env` and injects `BACKEND_URL` into the browser bundle. Because this is a static-only Pages app, `BACKEND_URL` must be supplied at build time rather than configured as a runtime Wrangler variable.
 

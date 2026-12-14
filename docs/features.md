@@ -23,6 +23,8 @@ Gainz is a Cloudflare Pages workout tracker for a structured, multi-week strengt
 - Each week uses the heaviest planned working weight for the lift.
 - Point labels show the applicable sets and reps, including variable-rep prescriptions.
 - Solid chart segments represent completed weeks using planned weights; dotted segments represent projected future weeks.
+- Next-program generation is available at any point. If the current block is incomplete, Gainz prompts the user to either return and finish it or continue with the next block.
+- The generator estimates input tokens before an OpenAI request, optionally shows a dollar estimate, previews the new block, and archives the old block on activation.
 
 ## Connection monitoring
 
@@ -60,6 +62,9 @@ Gainz is a Cloudflare Pages workout tracker for a structured, multi-week strengt
 - `POST|PUT|PATCH /api/progress` — saves set, day, and week progress.
 - `DELETE /api/progress` — clears all progress.
 - `POST /api/import` — imports a markdown program, saves its source, records its start date, and resets progress.
+- `POST /api/program/next/estimate` — counts generator input tokens and returns the token/cost estimate.
+- `POST /api/program/next/preview` — generates and validates a new program using the current program and progress, whether or not the current block is complete.
+- `POST /api/program/next/activate` — archives the current program and starts the approved block.
 
 ## Cloudflare architecture
 

@@ -27,6 +27,9 @@ let data = { program:null, progress:{sets:{},days:{},weeks:{}} };
 let view = 'today';
 const localDateIso = () => { const date = new Date(); const offset = date.getTimezoneOffset(); return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10); };
 const formatDate = value => { if (!value) return '—'; const date = new Date(`${value}T00:00:00`); return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }); };
+window.gainzApiFetch = apiFetch;
+window.gainzGetData = () => data;
+window.gainzLocalDateIso = localDateIso;
 function weightForSet(exercise, setIndex) {
   const weights = String(exercise.weight || '').split(',').map(weight => weight.trim()).filter(Boolean);
   if (!weights.length) return '';
@@ -167,7 +170,7 @@ function renderList(){
   app.innerHTML='<div class="card"><div class="eyebrow">Program map</div><h2>Weeks and days</h2><p class="muted" style="margin-top:7px">Select any day to preview its exercises. The next incomplete day is highlighted.</p></div><div class="list" style="margin-top:16px">'+data.program.weeks.map(w=>'<section class="week"><div class="week-head"><strong>Week '+esc(w.number)+'</strong>'+statusBadge(weekStatus(w))+'</div>'+w.days.map(d=>{const c=current(); const is=c?.id===d.id&&c?.week.id===w.id; return '<div class="day-row '+(is?'current':'')+'" data-preview-week="'+esc(w.id)+'" data-preview-day="'+esc(d.id)+'" role="button" tabindex="0"><div><strong>'+esc(d.title)+'</strong><div class="muted">'+progressForDay(w,d).done+' / '+progressForDay(w,d).total+' sets · View details</div></div>'+statusBadge(dayStatus(w,d))+'</div>';}).join('')+'</section>').join('')+'</div>';
   document.querySelectorAll('[data-preview-day]').forEach(row=>{const show=()=>{const week=data.program.weeks.find(w=>w.id===row.dataset.previewWeek);const day=week?.days.find(d=>d.id===row.dataset.previewDay);if(week&&day)openDayModal(week,day);};row.addEventListener('click',show);row.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();show();}});});
 }
-function render(){updateStartDate();document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view)); view==='today'?renderToday():view==='list'?renderList():renderMetrics();}
+function render(){updateStartDate();document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view)); view==='today'?renderToday():view==='list'?renderList():renderMetrics(); window.GainzGenerator?.setAvailability?.();}
 async function save(){try{const r=await apiFetch('/api/progress',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data.progress)}); if(!r.ok) flash('Could not save progress');}catch{flash('Could not connect to the API');}}
 function flash(message){toast.textContent=message;toast.style.display='block';setTimeout(()=>toast.style.display='none',2200);}
 settingsButton.addEventListener('click', openSettings);

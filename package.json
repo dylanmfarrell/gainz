@@ -5,6 +5,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:cloudflare": "node scripts/build.mjs --cloudflare",
+    "test:generator": "node --test tests/generator.test.mjs",
+    "test:generator:integration": "node --test tests/generator.integration.test.mjs",
     "dev": "npm run dev:frontend",
     "dev:frontend": "npm run build && cd frontend && wrangler pages dev dist",
     "dev:worker": "npm run build && wrangler dev --config worker/wrangler.toml",

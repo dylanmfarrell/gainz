@@ -25,7 +25,9 @@ await mkdir(frontendDist, { recursive: true });
 await mkdir(workerDist, { recursive: true });
 await cp(resolve(frontend, 'index.html'), resolve(frontendDist, 'index.html'));
 await cp(resolve(frontend, 'styles.css'), resolve(frontendDist, 'styles.css'));
+await cp(resolve(frontend, 'features/generator'), resolve(frontendDist, 'features/generator'), { recursive: true });
 await writeFile(resolve(frontendDist, 'app.js'), frontendApp.replace('__BACKEND_URL__', () => backendUrl));
+await cp(resolve(root, 'worker/features/generator'), resolve(workerDist, 'features/generator'), { recursive: true });
 await writeFile(resolve(workerDist, 'index.js'), worker.replace('__DEFAULT_PROGRAM_SOURCE__', () => program));
 
 console.log(`Built frontend assets in frontend/dist/ and Worker in worker/dist/ with backend URL ${backendUrl || '(same origin)'}.`);
