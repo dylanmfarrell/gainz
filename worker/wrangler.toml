@@ -13,6 +13,12 @@ OPENAI_ESTIMATED_OUTPUT_TOKENS = "1600"
 binding = "blended_workout_tracker_data"
 bucket_name = "blended-workout-tracker-data"
 
+# Replace the placeholder with the ID of the Secrets Store containing OPENAI_API_KEY.
+[[secrets_store_secrets]]
+binding = "OPENAI_API_KEY_SECRET"
+store_id = "d120171375644d2090a0b809938d8ee6"
+secret_name = "OPENAI_API_KEY"
+
 [observability.logs]
 enabled = true
 invocation_logs = true

@@ -24,11 +24,9 @@ Set `BACKEND_URL` in `frontend/.env` to the public URL of the API Worker. For lo
 
 Set `CORS_ORIGINS` in `worker/.dev.vars` to the Pages origin that will call the API. Multiple origins can be comma-separated.
 
-The generator keeps the OpenAI key server-side. For local development, set `OPENAI_API_KEY` in `worker/.dev.vars`; for production, add it as a Worker secret:
+The generator keeps the OpenAI key server-side. Production uses a Cloudflare Secrets Store binding named `OPENAI_API_KEY_SECRET`, which calls `.get()` at request time. Set `OPENAI_API_KEY` in `worker/.dev.vars` for local development because production Secrets Store values are not available to local Workers.
 
-```bash
-npx wrangler secret put OPENAI_API_KEY --config worker/wrangler.toml
-```
+Before deploying, replace `REPLACE_WITH_SECRETS_STORE_ID` in `worker/wrangler.toml` with the Secrets Store ID that contains the `OPENAI_API_KEY` secret. The secret must include the `workers` scope, and the deploy token must have permission to bind Secrets Store secrets.
 
 Optional `OPENAI_INPUT_USD_PER_1M` and `OPENAI_OUTPUT_USD_PER_1M` values enable dollar estimates. Without them, the UI still displays token counts.
 

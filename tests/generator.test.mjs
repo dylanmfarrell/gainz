@@ -69,7 +69,7 @@ test('countInputTokens calls the OpenAI input token endpoint without generating'
   };
 
   try {
-    const tokens = await countInputTokens({ OPENAI_API_KEY: 'test-key' }, { model: 'gpt-6-luna', input: [], store: false });
+    const tokens = await countInputTokens({ OPENAI_API_KEY_SECRET: { get: async () => 'test-key' } }, { model: 'gpt-6-luna', input: [], store: false });
     assert.equal(tokens, 321);
     assert.equal(call.url, 'https://api.openai.com/v1/responses/input_tokens');
     assert.equal(call.options.method, 'POST');

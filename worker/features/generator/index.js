@@ -66,6 +66,16 @@ function compactProgram(program) {
   }));
 }
 
+async function getOpenAIKey(env) {
+  const secretBinding = env.OPENAI_API_KEY_SECRET;
+  if (secretBinding && typeof secretBinding.get === 'function') {
+    const key = await secretBinding.get();
+    if (key) return key;
+  }
+  if (env.OPENAI_API_KEY) return env.OPENAI_API_KEY;
+  throw new Error('OPENAI_API_KEY secret is not configured');
+}
+
 export function buildPerformanceSummary(program, progress) {
   const exercises = [];
   for (const week of program.weeks) {
@@ -129,11 +139,11 @@ export function buildOpenAIRequest(program, progress, settings = {}, env) {
 }
 
 export async function countInputTokens(env, request) {
-  if (!env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not configured');
+  const apiKey = await getOpenAIKey(env);
   const { store, ...tokenCountRequest } = request;
   const response = await fetch('https://api.openai.com/v1/responses/input_tokens', {
     method: 'POST',
-    headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify(tokenCountRequest),
   });
   const body = await response.json();
@@ -157,10 +167,10 @@ export function costEstimate(env, inputTokens) {
 }
 
 export async function generateProgram(env, request) {
-  if (!env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not configured');
+  const apiKey = await getOpenAIKey(env);
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
-    headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify(request),
   });
   const body = await response.json();

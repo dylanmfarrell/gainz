@@ -50,6 +50,7 @@ Gainz is a Cloudflare Pages workout tracker for a structured, multi-week strengt
 - R2 operation logging for reads and writes.
 - CORS policy controlled by the `CORS_ORIGINS` Worker environment variable.
 - R2 bucket CORS policy supplied in `worker/r2-cors.json`.
+- Production OpenAI access uses the Cloudflare Secrets Store binding `OPENAI_API_KEY_SECRET`; the Worker calls its asynchronous `.get()` method at request time.
 
 ## API routes
 
