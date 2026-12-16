@@ -23,8 +23,8 @@ Gainz is a Cloudflare Pages workout tracker for a structured, multi-week strengt
 - Each week uses the heaviest planned working weight for the lift.
 - Point labels show the applicable sets and reps, including variable-rep prescriptions.
 - Solid chart segments represent completed weeks using planned weights; dotted segments represent projected future weeks.
-- Next-program generation is available at any point. If the current block is incomplete, Gainz prompts the user to either return and finish it or continue with the next block.
-- The generator estimates input tokens before an OpenAI request, optionally shows a dollar estimate, previews the new block, and archives the old block on activation.
+- Next-program generation is available at any point. If the current block is incomplete, Gainz opens an in-modal prompt to either return and finish it or continue with the next block.
+- The generator estimates input tokens before an OpenAI request, lets the user select a source program, remembers that choice in a cookie, previews the new block, and saves it separately without changing the active program or progress.
 
 ## Connection monitoring
 
@@ -56,6 +56,8 @@ Gainz is a Cloudflare Pages workout tracker for a structured, multi-week strengt
 
 - `GET /api/health` — checks API availability and performs an R2 connectivity check.
 - `GET /api/app` — returns the current program and progress together.
+- `GET /api/programs` — returns the active and saved program library for the generator selector.
+- `POST /api/programs` — saves a generated program as a separate program artifact without changing the active program or progress.
 - `GET /api/program` — returns the stored program.
 - `POST|PUT /api/program` — replaces the program from markdown source and resets progress.
 - `DELETE /api/program` — removes the stored program and restores the default program.
@@ -65,7 +67,6 @@ Gainz is a Cloudflare Pages workout tracker for a structured, multi-week strengt
 - `POST /api/import` — imports a markdown program, saves its source, records its start date, and resets progress.
 - `POST /api/program/next/estimate` — counts generator input tokens and returns the token/cost estimate.
 - `POST /api/program/next/preview` — generates and validates a new program using the current program and progress, whether or not the current block is complete.
-- `POST /api/program/next/activate` — archives the current program and starts the approved block.
 
 ## Cloudflare architecture
 

@@ -8,6 +8,8 @@ CORS_ORIGINS = "http://localhost:8788,http://127.0.0.1:8788,https://gainz.dylanm
 OPENAI_MODEL = "gpt-4o-mini"
 OPENAI_MAX_INPUT_TOKENS = "20000"
 OPENAI_ESTIMATED_OUTPUT_TOKENS = "1600"
+OPENAI_INPUT_USD_PER_1M = "0.10"
+OPENAI_OUTPUT_USD_PER_1M = "0.50"
 
 [[r2_buckets]]
 binding = "blended_workout_tracker_data"

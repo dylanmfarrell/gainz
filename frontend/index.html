@@ -49,16 +49,26 @@
       <button id="close-generator" class="modal-close" type="button" aria-label="Close">×</button>
       <div class="eyebrow">New training block</div>
       <h2 id="generator-title">Create next program</h2>
-      <p class="muted">Your completed program and progress will be summarized on the Worker. OpenAI will only be called after you review the token estimate.</p>
-      <div class="generator-fields">
-        <label>Training emphasis<select id="generator-emphasis"><option>strength and power</option><option>hypertrophy</option><option>athletic performance</option><option>general fitness</option></select></label>
-        <label>Duration (weeks)<input id="generator-duration" type="number" min="4" max="16" value="12" /></label>
+      <div id="generator-gate" class="generator-gate" hidden>
+        <p class="muted">The selected current program is not complete. Would you like to finish it before creating another program?</p>
+        <div class="generator-actions">
+          <button id="generator-finish-current" class="button secondary" type="button">Finish current program</button>
+          <button id="generator-continue" class="button" type="button">Continue anyway</button>
+        </div>
       </div>
-      <button id="generator-estimate" class="button" type="button">Estimate tokens</button>
-      <div id="generator-estimate-output" class="generator-output" role="status">No estimate yet.</div>
-      <button id="generator-generate" class="button" type="button" disabled>Generate preview</button>
-      <div id="generator-preview" class="generator-preview"></div>
-      <button id="generator-activate" class="button primary" type="button" disabled>Activate next program</button>
+      <div id="generator-workspace" hidden>
+        <p class="muted">The source program and its progress are summarized on the Worker. Generating saves a separate program and does not replace the active program.</p>
+        <div class="generator-fields">
+          <label>Source program<select id="generator-program"></select></label>
+          <label>Duration (weeks)<input id="generator-duration" type="number" min="4" max="16" value="12" /></label>
+          <label>Training emphasis<select id="generator-emphasis"><option>strength and power</option><option>hypertrophy</option><option>athletic performance</option><option>general fitness</option></select></label>
+        </div>
+        <button id="generator-estimate" class="button" type="button">Estimate tokens</button>
+        <div id="generator-estimate-output" class="generator-output" role="status">No estimate yet.</div>
+        <button id="generator-generate" class="button" type="button" disabled>Generate preview</button>
+        <div id="generator-preview" class="generator-preview"></div>
+        <button id="generator-activate" class="button primary" type="button" disabled>Save generated program</button>
+      </div>
     </div>
   </div>
   <script src="/app.js" defer></script>

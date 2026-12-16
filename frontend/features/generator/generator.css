@@ -1,11 +1,15 @@
 .menu-button { border: 0; width: 100%; text-align: left; background: transparent; color: inherit; cursor: pointer; font: inherit; }
 .menu-button:disabled { cursor: not-allowed; opacity: .45; }
 .generator-card { max-width: 620px; }
+.generator-gate { display: grid; gap: 16px; margin-top: 18px; }
+.generator-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .generator-fields { display: grid; grid-template-columns: 1fr 160px; gap: 12px; margin: 18px 0; }
 .generator-fields label { display: grid; gap: 6px; color: var(--muted); font-size: .82rem; }
 .generator-fields input, .generator-fields select { border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); padding: 10px; font: inherit; }
 .generator-output, .generator-preview { margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); min-height: 20px; }
 .generator-preview-title { font-weight: 700; margin-bottom: 4px; }
 .generator-reasons { display: grid; gap: 5px; margin-top: 12px; font-size: .85rem; }
+.generator-saved { color: var(--good); margin-top: 12px; font-weight: 700; }
+.generator-error { color: #ff8e8e; margin-top: 12px; }
 .generator-card > .button { margin-right: 8px; }
 @media (max-width: 560px) { .generator-fields { grid-template-columns: 1fr; } }

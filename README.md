@@ -102,6 +102,8 @@ npm run deploy:frontend
 ## API
 
 - `GET /api/app` — load the program and saved progress.
+- `GET /api/programs` — list the active and saved programs available to the generator.
+- `POST /api/programs` — save a generated program separately without replacing the active program or progress.
 - `GET /api/program` — read the stored program.
 - `POST|PUT /api/program` — replace the program from markdown source.
 - `DELETE /api/program` — reset the stored program to the default.
